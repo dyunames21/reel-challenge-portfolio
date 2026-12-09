@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>릴 챌린지 — 콘텐츠 상세 (현재 UI 목업)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" />
+<style>
+/* ── Design Tokens ── */
+:root {
+  --md-primary:           #534AB7;
+  --md-primary-dark:      #3C3489;
+  --md-primary-deep:      #26215C;
+  --md-primary-light:     #7B6FD4;
+  --md-primary-container: #EEEDFE;
+  --md-on-primary:        #ffffff;
+  --md-on-primary-container: #26215C;
+  --md-secondary:         #BA7517;
+  --md-secondary-container: #FAEEDA;
+  --md-on-secondary-container: #633806;
+  --md-surface:           #FFFFFF;
+  --md-surface-1:         #F8F7FF;
+  --md-surface-2:         #F4F3FF;
+  --md-surface-3:         #EEEDFE;
+  --md-surface-variant:   #E8E6F8;
+  --md-background:        #ECEAF6;
+  --md-on-surface:        #1C1B2E;
+  --md-on-surface-variant:#4A4966;
+  --md-outline:           #6B6990;
+  --md-outline-variant:   #E0DFEE;
+  --md-error:             #A32D2D;
+  --md-error-container:   #FCEBEB;
+  --md-success:           #3B6D11;
+  --md-success-container: #EAF3DE;
+  --md-warning:           #854F0B;
+  --md-warning-container: #FAEEDA;
+  --md-elevation-1: 0 1px 3px rgba(83,74,183,0.08), 0 1px 2px rgba(0,0,0,0.04);
+  --md-elevation-2: 0 3px 14px rgba(83,74,183,0.10), 0 1px 4px rgba(0,0,0,0.04);
+  --md-elevation-3: 0 6px 20px rgba(83,74,183,0.13), 0 2px 6px rgba(0,0,0,0.05);
+  --md-elevation-4: 0 8px 28px rgba(83,74,183,0.16), 0 3px 8px rgba(0,0,0,0.06);
+  --md-shape-xs:   6px;
+  --md-shape-sm:   10px;
+  --md-shape-md:   14px;
+  --md-shape-lg:   20px;
+  --md-shape-xl:   28px;
+  --md-shape-full: 9999px;
+  --md-gradient-primary: linear-gradient(135deg, #534AB7, #7B6FD4);
+  --md-gradient-deep:    linear-gradient(150deg, #3C3489, #534AB7, #7B6FD4);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  background: var(--md-background);
+  color: var(--md-on-surface);
+  font-family: -apple-system, 'Apple SD Gothic Neo', 'Nanum Gothic', sans-serif;
+  height: 100vh; overflow: hidden;
+  letter-spacing: -0.02em; line-height: 1.4; margin: 0;
+}
+button { transition: transform 0.1s ease; font-family: inherit; }
+button:active { transform: scale(0.96); }
+
+/* ── Layout ── */
+.app-layout {
+  display: flex; flex-direction: column;
+  height: 100vh; overflow: hidden;
+  max-width: 860px; margin: 0 auto;
+}
+.app-body { flex: 1; min-height: 0; display: flex; overflow: clip; }
+.main-content {
+  flex: 1; overflow-y: auto;
+  padding: 24px 24px 40px;
+  display: flex; flex-direction: column; gap: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--md-outline-variant) transparent;
+}
+
+/* ── Sidebar ── */
+.sidebar {
+  width: 220px; flex-shrink: 0;
+  background: #7B6FD4;
+  display: flex; flex-direction: column;
+  box-shadow: 3px 0 16px rgba(83,74,183,0.18);
+  overflow-y: auto; scrollbar-width: none;
+}
+.sidebar::-webkit-scrollbar { display: none; }
+.sidebar-header {
+  background: var(--md-gradient-deep);
+  padding: 16px; text-align: center;
+  position: relative; overflow: hidden; flex-shrink: 0;
+}
+.sidebar-avatar-circle {
+  width: 72px; height: 72px; border-radius: 50%;
+  background: rgba(255,255,255,0.2);
+  border: 2.5px solid rgba(255,255,255,0.5);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 36px; margin: 0 auto 10px;
+  position: relative;
+}
+.sidebar-level-badge {
+  position: absolute; bottom: -2px; right: -2px;
+  background: #FFD6F0; color: #8B3A6A;
+  border-radius: 6px; padding: 1px 5px;
+  font-size: 8px; font-weight: 800;
+  border: 2px solid #7B6FD4;
+}
+.sidebar-name { font-size: 16px; font-weight: 700; color: #fff; margin-bottom: 3px; }
+.sidebar-handle { font-size: 11px; color: rgba(255,255,255,0.6); margin-bottom: 8px; }
+.credit-box {
+  background: rgba(255,200,0,0.15); border: 0.5px solid rgba(255,200,0,0.3);
+  border-radius: 8px; padding: 8px 12px;
+  display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+}
+.credit-use-btn {
+  font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+  background: rgba(255,255,255,0.2); border: 0.5px solid rgba(255,255,255,0.3);
+  color: #fff; cursor: pointer;
+}
+.sidebar-stat-box {
+  background: rgba(0,0,0,0.18); border-radius: 10px; padding: 10px 12px;
+}
+.exp-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
+.exp-label { font-size: 9px; color: rgba(255,255,255,0.75); }
+.exp-value { font-size: 10px; color: #fff; font-weight: 700; }
+.exp-bar { height: 6px; background: rgba(255,255,255,0.15); border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
+.exp-fill { height: 100%; background: linear-gradient(90deg,rgba(255,255,255,0.9),rgba(255,255,255,0.6)); border-radius: 3px; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.stat-cell { background: rgba(255,255,255,0.15); border-radius: 12px; padding: 8px 0; text-align: center; }
+.stat-num { font-size: 20px; font-weight: 900; color: #fff; }
+.stat-lbl { font-size: 8px; color: rgba(255,255,255,0.7); }
+nav.nav-section { flex: 1; padding: 8px 0; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; margin: 2px 8px;
+  font-size: 14px; font-weight: 400; color: rgba(255,255,255,0.7);
+  cursor: pointer; border-radius: var(--md-shape-sm);
+  text-decoration: none; border: 1px solid transparent;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.nav-item i { font-size: 18px; color: rgba(255,255,255,0.6); }
+.nav-item:hover { background: rgba(255,255,255,0.12); color: #fff; }
+.nav-item.active {
+  background: rgba(255,255,255,0.22); color: #fff;
+  font-weight: 700; border: 1px solid rgba(255,255,255,0.3);
+}
+.nav-item.active i { color: #fff; }
+.sidebar-footer { padding: 12px 16px; border-top: 0.5px solid rgba(255,255,255,0.12); }
+.btn-ghost {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  background: transparent; border: 0.5px solid rgba(255,255,255,0.2);
+  border-radius: var(--md-shape-sm); padding: 7px 13px;
+  font-size: 12px; font-weight: 500; color: rgba(255,255,255,0.5);
+  cursor: pointer; width: 100%;
+}
+
+/* ── Card ── */
+.card {
+  background: var(--md-surface); border-radius: var(--md-shape-lg);
+  padding: 22px 24px; box-shadow: var(--md-elevation-3);
+}
+.card-title {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 17px; font-weight: 800; color: var(--md-on-surface);
+  margin-bottom: 14px; letter-spacing: -0.02em;
+}
+.card-title-bar {
+  width: 4px; height: 22px;
+  background: var(--md-gradient-primary); border-radius: 2px; flex-shrink: 0;
+}
+.card-title i { font-size: 20px; color: var(--md-primary); }
+
+/* ── Badge ── */
+.badge {
+  display: inline-block; font-size: 12px; font-weight: 700;
+  padding: 3px 10px; border-radius: var(--md-shape-xs);
+}
+.badge-success { background: var(--md-success-container); color: var(--md-success); }
+
+/* ── Buttons ── */
+.btn-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--md-gradient-primary); border: none;
+  border-radius: var(--md-shape-md); padding: 10px 20px;
+  font-size: 14px; font-weight: 700; color: #fff; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(83,74,183,0.3);
+}
+.template-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 12px; border-radius: var(--md-shape-full);
+  border: 1.5px solid var(--md-outline-variant);
+  background: var(--md-surface); font-size: 12px; font-weight: 600;
+  color: var(--md-on-surface-variant); cursor: pointer;
+}
+.template-btn.active {
+  border-color: var(--md-primary); background: var(--md-primary-container);
+  color: var(--md-primary);
+}
+
+/* ── Comment bubbles ── */
+.comment-row {
+  display: flex; gap: 8px; align-items: flex-start;
+}
+.comment-row.own { flex-direction: row-reverse; }
+.avatar-sm {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--md-surface-2);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; margin-top: 2px; font-size: 16px;
+}
+.bubble {
+  max-width: 75%; border-radius: 10px;
+  padding: 8px 12px;
+}
+.bubble.own {
+  background: linear-gradient(135deg, #534AB7, #7B6FD4);
+  border-radius: 16px 16px 4px 16px;
+  border: none;
+}
+.bubble.other {
+  background: var(--md-surface-2);
+  border: 1px solid var(--md-outline-variant);
+}
+.bubble.best {
+  background: linear-gradient(135deg, #FFF8DC, #FFF3CD);
+  border: 1.5px solid #F0B429;
+  box-shadow: 0 2px 12px rgba(240,180,41,0.25);
+}
+.bubble-meta {
+  display: flex; align-items: center; gap: 6px;
+  margin-bottom: 4px; flex-wrap: wrap;
+}
+.bubble-name { font-size: 12px; font-weight: 600; }
+.own .bubble-name { color: rgba(255,255,255,0.8); }
+.other .bubble-name { color: var(--md-on-surface); }
+.best .bubble-name { color: #7A4F00; }
+.bubble-time { font-size: 11px; margin-left: auto; }
+.own .bubble-time { color: rgba(255,255,255,0.6); }
+.other .bubble-time { color: var(--md-outline); }
+.best .bubble-time { color: #B8860B; }
+.bubble-text { font-size: 13px; margin: 0; line-height: 1.5; }
+.own .bubble-text { color: #fff; }
+.other .bubble-text { color: var(--md-on-surface); }
+.best .bubble-text { color: #5A3A00; }
+.tag-best {
+  font-size: 10px; font-weight: 800; background: #F0B429;
+  color: #fff; border-radius: 4px; padding: 1px 6px;
+}
+.tag-template {
+  font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 4px;
+}
+.tag-good    { background: var(--md-success-container); color: var(--md-success); }
+.tag-improve { background: var(--md-warning-container); color: var(--md-secondary); }
+.tag-idea    { background: var(--md-primary-container); color: var(--md-primary); }
+.tag-admin   { font-size: 10px; background: #534AB7; color: #fff; border-radius: 4px; padding: 1px 5px; }
+.best-btn {
+  font-size: 11px; padding: 1px 6px; border-radius: 4px;
+  cursor: pointer; font-weight: 700;
+  background: transparent; border: 1px solid var(--md-outline-variant);
+  color: var(--md-outline);
+}
+.menu-btn {
+  background: none; border: none; cursor: pointer;
+  font-size: 14px; color: var(--md-outline); padding: 0 2px; line-height: 1;
+}
+
+/* ── Input area ── */
+.feedback-hint {
+  background: #F5F4FF; border-radius: 8px; padding: 8px 10px;
+  margin-bottom: 8px; font-size: 11px; color: #6B6990; line-height: 1.7;
+}
+.feedback-hint strong { color: #534AB7; }
+textarea.feedback-input {
+  flex: 1; min-height: 80px; max-height: 160px; resize: none;
+  background: var(--md-surface-1); border: 1.5px solid var(--md-outline-variant);
+  border-radius: var(--md-shape-sm); padding: 10px 12px;
+  font-size: 13px; outline: none; font-family: inherit; line-height: 1.5;
+  color: var(--md-on-surface);
+}
+.char-count { text-align: right; font-size: 11px; color: var(--md-outline); margin-top: 4px; }
+
+/* ── Reel embed placeholder ── */
+.reel-embed-placeholder {
+  background: #1a1a2e; height: 380px;
+  display: flex; align-items: center; justify-content: center;
+  flex-direction: column; gap: 12px; color: rgba(255,255,255,0.5);
+}
+.reel-play-icon {
+  width: 64px; height: 64px; border-radius: 50%;
+  background: rgba(255,255,255,0.15);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px; color: #fff;
+}
+
+/* ── Delete confirm modal ── */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+  z-index: 300; display: flex; align-items: center; justify-content: center;
+}
+.modal-box {
+  background: #fff; border-radius: 16px; padding: 24px 22px;
+  max-width: 320px; width: 90%; box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+}
+
+/* ── Toast ── */
+.toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  background: #fff; color: #1C1B2E;
+  border: 1px solid rgba(83,74,183,0.15); box-shadow: 0 4px 20px rgba(0,0,0,0.13);
+  padding: 12px 20px; border-radius: var(--md-shape-full);
+  font-size: 13px; font-weight: 600; z-index: 999; white-space: nowrap;
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--md-outline-variant); border-radius: 2px; }
+
+/* ── Mobile (≤768px) ── */
+@media (max-width: 768px) {
+  body { overflow: auto; height: auto; }
+  .app-layout { height: auto; min-height: 100vh; }
+  .app-body { flex-direction: column; }
+  .sidebar { display: none; }
+  .main-content { padding: 14px 14px 90px; gap: 10px; }
+  .card { border-radius: var(--md-shape-md); padding: 14px 16px; }
+  .mobile-tabbar { display: flex !important; }
+}
+
+/* ── Mobile tabbar ── */
+.mobile-tabbar {
+  display: none;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  z-index: 100; height: 70px; background: #fff;
+  border-top: 0.5px solid var(--md-outline-variant);
+  box-shadow: 0 -2px 12px rgba(83,74,183,0.08);
+  padding: 0 4px;
+}
+.mobile-tab {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 4px; cursor: pointer;
+  color: var(--md-on-surface-variant);
+  font-size: 11px; font-weight: 600;
+}
+.mobile-tab.active { color: #534AB7; }
+.mobile-tab i { font-size: 24px; }
+
+/* ── Notif FAB ── */
+.notif-fab {
+  display: none; position: fixed; bottom: 82px; right: 16px;
+  z-index: 101; width: 52px; height: 52px; border-radius: 50%;
+  background: #534AB7; box-shadow: 0 4px 16px rgba(83,74,183,0.40);
+  border: none; cursor: pointer;
+  align-items: center; justify-content: center; color: #fff;
+}
+@media (max-width: 768px) { .notif-fab { display: flex; } }
+</style>
+</head>
+<body>
+
+<div class="app-layout">
+  <div class="app-body">
+
+    <!-- ══════════ SIDEBAR ══════════ -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+
+        <!-- Avatar -->
+        <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:12px;position:relative;z-index:1;">
+          <div style="position:relative;margin-bottom:10px;">
+            <div class="sidebar-avatar-circle">🦊
+              <span class="sidebar-level-badge">Lv.3</span>
+            </div>
+          </div>
+          <div class="sidebar-name">김릴스</div>
+          <div class="sidebar-handle">@reels_kim</div>
+        </div>
+
+        <!-- Credit box -->
+        <div class="credit-box" style="position:relative;z-index:1;margin-bottom:8px;">
+          <span style="font-size:16px;">🎫</span>
+          <div style="flex:1;">
+            <div style="font-size:14px;font-weight:800;color:#fff;line-height:1;">2개</div>
+            <div style="font-size:9px;color:rgba(255,255,255,0.55);">보유 크레딧</div>
+          </div>
+          <button class="credit-use-btn">사용하기</button>
+        </div>
+
+        <!-- Stat box -->
+        <div class="sidebar-stat-box">
+          <div class="exp-row">
+            <span class="exp-label">150P</span>
+            <span class="exp-value">250P</span>
+          </div>
+          <div class="exp-bar">
+            <div class="exp-fill" style="width:60%;"></div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-cell">
+              <div class="stat-num">420</div>
+              <div class="stat-lbl">포인트</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-num">#7</div>
+              <div class="stat-lbl">랭킹</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nav -->
+      <nav class="nav-section">
+        <a href="#" class="nav-item"><i class="ti ti-layout-dashboard"></i>대시보드</a>
+        <a href="#" class="nav-item"><i class="ti ti-player-play"></i>콘텐츠 인증</a>
+        <a href="#" class="nav-item">
+          <i class="ti ti-layout-list"></i>멤버 피드
+          <span style="margin-left:auto;background:#E53935;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700;">3</span>
+        </a>
+        <a href="#" class="nav-item"><i class="ti ti-trophy"></i>리더보드</a>
+        <a href="#" class="nav-item active"><i class="ti ti-user"></i>내 프로필</a>
+        <div style="margin:0 8px;">
+          <div class="nav-item" style="cursor:pointer;margin:0;border-radius:10px;">
+            <i class="ti ti-bell"></i>알림
+            <span style="margin-left:auto;background:#E53935;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700;">2</span>
+          </div>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn-ghost"><i class="ti ti-logout"></i>로그아웃</button>
+      </div>
+    </aside>
+
+    <!-- ══════════ MAIN ══════════ -->
+    <main class="main-content">
+      <div style="max-width:480px;margin:0 auto;width:100%;">
+
+        <!-- ── 상단 카드 ── -->
+        <div class="card" style="padding:0;overflow:hidden;">
+          <div style="padding:20px 22px 16px;">
+            <button style="background:none;border:none;cursor:pointer;color:var(--md-on-surface-variant);font-size:13px;display:flex;align-items:center;gap:4px;padding:0 0 12px 0;margin-bottom:4px;">
+              <i class="ti ti-arrow-left" style="font-size:14px;"></i>
+              돌아가기
+            </button>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+              <div class="card-title" style="margin:0;">
+                <div class="card-title-bar"></div>
+                <i class="ti ti-player-play"></i>
+                콘텐츠 상세
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="font-size:12px;color:var(--md-on-surface-variant);background:var(--md-surface-2);border-radius:6px;padding:3px 10px;">3주차 · 메인</span>
+                <button style="background:var(--md-error-container);color:var(--md-error);border:1px solid #F5C6C6;border-radius:var(--md-shape-xs);padding:6px 12px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+                  <i class="ti ti-trash" style="font-size:13px;"></i>삭제
+                </button>
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div style="width:36px;height:36px;border-radius:50%;background:var(--md-primary-container);display:flex;align-items:center;justify-content:center;font-size:22px;">🐼</div>
+                <div>
+                  <div style="font-size:13px;font-weight:600;color:var(--md-on-surface);">박인스타</div>
+                  <div style="font-size:11px;color:var(--md-outline);">2025. 6. 1.</div>
+                </div>
+              </div>
+              <span class="badge badge-success">+50P 획득</span>
+            </div>
+
+            <p style="font-size:13px;color:var(--md-on-surface-variant);font-style:italic;margin:0;padding:4px 2px;">
+              "이번 주 릴스 올려봤습니다! 편집이 어려웠는데 피드백 부탁드려요 🙏"
+            </p>
+          </div>
+
+          <!-- Reel embed placeholder -->
+          <div class="reel-embed-placeholder">
+            <div class="reel-play-icon"><i class="ti ti-player-play-filled"></i></div>
+            <div style="font-size:12px;">인스타그램 릴스 embed 영역</div>
+            <div style="font-size:11px;opacity:0.6;">480 × 380px</div>
+          </div>
+        </div>
+
+        <!-- ── 피드백 카드 ── -->
+        <div class="card" style="margin-top:24px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+            <div class="card-title" style="margin:0;">
+              <div class="card-title-bar"></div>
+              <i class="ti ti-message"></i>
+              피드백
+            </div>
+            <span style="font-size:12px;color:var(--md-outline);">4개</span>
+          </div>
+
+          <!-- ── 댓글 목록 (현재: 채팅 버블 UI) ── -->
+          <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+
+            <!-- 베스트 댓글 (상단 고정) -->
+            <div class="comment-row">
+              <div class="avatar-sm">🦁</div>
+              <div class="bubble best" style="max-width:75%;">
+                <div class="bubble-meta">
+                  <span class="tag-best">🏆 베스트</span>
+                  <span class="tag-template tag-good">잘한 점</span>
+                  <span class="bubble-name best">이피드백</span>
+                  <span class="bubble-time best" style="margin-left:auto;">2일 전</span>
+                  <button class="best-btn" style="background:#F0B429;border-color:#F0B429;color:#fff;">🏆 선정됨</button>
+                  <button class="menu-btn" style="color:#B8860B;">···</button>
+                </div>
+                <p class="bubble-text best">👍 잘한 점: 전환 편집이 정말 자연스러워요! 특히 2번째 클립에서 비트에 맞춘 컷 타이밍이 인상적이었습니다. 음악 선택도 영상 분위기랑 잘 어울려서 끝까지 보게 되더라고요.</p>
+              </div>
+            </div>
+
+            <!-- 일반 댓글 1 (타인) -->
+            <div class="comment-row">
+              <div class="avatar-sm">🐯</div>
+              <div class="bubble other">
+                <div class="bubble-meta">
+                  <span class="tag-template tag-improve">개선점</span>
+                  <span class="bubble-name other">최개선</span>
+                  <span class="bubble-time other" style="margin-left:auto;">1일 전</span>
+                  <button class="best-btn">🏆</button>
+                  <button class="menu-btn">···</button>
+                </div>
+                <p class="bubble-text other">🎯 개선점: 첫 3초가 좀 느린 것 같아요. 훅이 더 임팩트 있으면 스와이프를 막을 수 있을 것 같아요. 인트로에 텍스트 오버레이나 빠른 클립 컷을 넣어보시면 어떨까요?</p>
+              </div>
+            </div>
+
+            <!-- 관리자 댓글 -->
+            <div class="comment-row">
+              <div class="avatar-sm">🦊</div>
+              <div class="bubble other" style="background:#F8F7FF;border:1px solid #DDD8FF;">
+                <div class="bubble-meta">
+                  <span class="bubble-name other">관리자</span>
+                  <span class="tag-admin">관리자</span>
+                  <span class="bubble-time other" style="margin-left:auto;">3시간 전</span>
+                  <button class="menu-btn">···</button>
+                </div>
+                <p class="bubble-text other">전반적으로 퀄리티가 높아졌어요! 꾸준히 올려주셔서 감사해요 💜</p>
+              </div>
+            </div>
+
+            <!-- 내 댓글 (오른쪽 버블) -->
+            <div class="comment-row own">
+              <div class="avatar-sm">🦊</div>
+              <div class="bubble own">
+                <div class="bubble-meta">
+                  <span class="tag-template tag-idea" style="background:rgba(255,255,255,0.25);color:#fff;">아이디어</span>
+                  <span class="bubble-name own">김릴스</span>
+                  <span class="bubble-time own" style="margin-left:auto;">방금 전</span>
+                  <button class="menu-btn" style="color:rgba(255,255,255,0.6);">···</button>
+                </div>
+                <p class="bubble-text own">💡 아이디어: 자막에 포인트 컬러를 써보시면 어떨까요? 요즘 트렌드가 형광 계열이라 시선 집중 효과가 있더라고요. 특히 핵심 메시지 부분에만 쓰면 깔끔할 것 같아요!</p>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- ── 입력 영역 ── -->
+          <div style="border-top:1px solid var(--md-outline-variant);padding-top:14px;">
+            <!-- 템플릿 버튼 -->
+            <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
+              <button class="template-btn active">👍 잘한 점</button>
+              <button class="template-btn">🎯 개선점</button>
+              <button class="template-btn">💡 아이디어</button>
+            </div>
+
+            <!-- 힌트 -->
+            <div class="feedback-hint">
+              <div style="font-weight:700;color:#534AB7;margin-bottom:2px;">💬 좋은 피드백이란?</div>
+              <div>• 최소 <strong>30자</strong> 이상의 구체적인 내용을 작성해주세요</div>
+              <div>• "좋아요!", "화이팅!" 등 단순 응원보다는 구체적인 의견을 나눠주세요</div>
+            </div>
+
+            <!-- 입력창 + 전송 -->
+            <div style="display:flex;gap:8px;align-items:flex-end;">
+              <textarea
+                class="feedback-input"
+                placeholder="구체적인 피드백을 남겨주세요 (최소 30자)"
+                oninput="document.getElementById('charCount').textContent = this.value.trim().length + '자 ' + (this.value.trim().length < 30 ? '(' + (30 - this.value.trim().length) + '자 더 필요)' : '✓')"
+              >👍 잘한 점: </textarea>
+              <button class="btn-primary" style="flex-shrink:0;width:auto;">전송</button>
+            </div>
+            <div class="char-count" id="charCount">9자 (21자 더 필요)</div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Mobile tabbar -->
+  <button class="notif-fab"><i class="ti ti-bell" style="font-size:22px;"></i></button>
+  <div class="mobile-tabbar" style="display:flex;">
+    <div class="mobile-tab"><i class="ti ti-layout-dashboard"></i><span>홈</span></div>
+    <div class="mobile-tab"><i class="ti ti-layout-list"></i><span>피드</span></div>
+    <div class="mobile-tab"><i class="ti ti-player-play"></i><span>인증</span></div>
+    <div class="mobile-tab"><i class="ti ti-trophy"></i><span>랭킹</span></div>
+    <div class="mobile-tab active"><i class="ti ti-user"></i><span>프로필</span></div>
+  </div>
+</div>
+
+<!-- Toast 예시 -->
+<div class="toast" style="display:none;" id="toast">피드백 완료! +10P 🎉</div>
+
+</body>
+</html>
