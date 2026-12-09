@@ -126,7 +126,7 @@ export default function Sidebar({ activePage, onOpenCreditModal }: Props) {
 
       let rankQuery = supabase
         .from("profiles")
-        .select("*", { count: "exact", head: true })
+        .select("id", { count: "exact", head: true })
         .gt("total_points", prof.total_points)
         .neq("role", "admin")
         .eq("approval_status", "approved");

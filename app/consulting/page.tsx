@@ -95,9 +95,9 @@ export default function ConsultingPage() {
       const win = getConsultingWindow(challengeStartDate);
       setWindow_(win);
 
-      const [{ count }, { data: existing }] = await Promise.all([
-        supabase.from("consulting_posts").select("id", { count: "exact", head: true })
-          .gte("created_at", win.capacityWindowStart.toISOString()),
+      // 다른 사람 신청서는 RLS로 안 보이므로, 정원 계산은 개수만 돌려주는 RPC로 센다
+      const [{ data: count }, { data: existing }] = await Promise.all([
+        supabase.rpc("consulting_count_since", { since: win.capacityWindowStart.toISOString() }),
         // 신청은 전체 기간 통틀어 1인당 한 번만 가능 — 기간 제한 없이 가장 최근 신청 1건을 확인
         supabase.from("consulting_posts").select("id, created_at, status, instagram_id, q1, q2, q3, q4")
           .eq("user_id", user.id)
