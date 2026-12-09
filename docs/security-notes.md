@@ -23,7 +23,10 @@
 
 ## 쓰기 제한
 
-- profiles는 본인 행만 수정할 수 있지만, `role`, `approval_status`, `approved_at`은 트리거로 막아 관리자만 바꿀 수 있습니다. 클라이언트가 profiles를 직접 만들면 항상 `member` / `pending`으로 저장됩니다.
+- profiles는 본인 행만 수정할 수 있지만, 권한 컬럼(`role`, `approval_status`, `approved_at`)과 포인트 컬럼(`total_points`, `credit_count`, 스트릭)은 트리거로 막아 관리자만 바꿀 수 있습니다. 클라이언트가 profiles를 직접 만들면 항상 `member` / `pending` / 0점으로 저장됩니다.
+- 제출물의 승인 상태와 포인트, 댓글의 베스트 여부도 클라이언트가 직접 정할 수 없습니다.
+- 포인트·피드백권 증감은 `SECURITY DEFINER` 함수와 트리거에서만 일어나고, 함수는 인자가 아니라 `auth.uid()`로 호출자를 판별합니다.
+- 비밀번호 재설정은 본인 확인 수단이 생길 때까지 운영자 문의로만 처리합니다.
 
 ## 집계용 RPC
 

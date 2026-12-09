@@ -9,7 +9,7 @@ import { supabase } from "@/utils/supabase/client";
 import EmojiAvatar from "@/components/EmojiAvatar";
 import { getDefaultEmoji } from "@/lib/emoji";
 import { timeAgo, getWeekStart, getLevel, parseDbDate } from "@/lib/utils";
-import { addPoints as addPointsSafely, addCredits as addCreditsSafely } from "@/lib/points";
+import { rewardFeedback } from "@/lib/points";
 import LevelUpModal from "@/components/LevelUpModal";
 import confetti from "canvas-confetti";
 
@@ -477,16 +477,16 @@ export default function FeedPage() {
     setSending(true);
 
     const emoji = profile.character_emoji ?? getDefaultEmoji(profile.id);
-    const { error } = await supabase.from("comments").insert({
+    const { data: insertedComment, error } = await supabase.from("comments").insert({
       submission_id: modalSub.id,
       user_id: profile.id,
       content,
       template_type: template ?? null,
       author_name: profile.username,
       author_emoji: emoji,
-    });
+    }).select("id").single();
 
-    if (error) {
+    if (error || !insertedComment) {
       setSending(false);
       showToast("피드백 전송에 실패했어요. 다시 시도해주세요.", "err");
       return;
@@ -514,44 +514,18 @@ export default function FeedPage() {
       }
     } catch { /* no notifications table */ }
 
-    const isFirstFeedback = !myFeedbackSet.has(modalSub.id);
-    if (isFirstFeedback) {
+    // 보상 여부·금액·피드백권 지급은 서버(reward_feedback)가 판단한다
+    try {
       const prevLevel = getLevel(profile.total_points ?? 0);
-      const newPoints = await addPointsSafely(supabase, profile.id, 30);
-      setProfile(p => p ? { ...p, total_points: newPoints } : p);
-      const newLevel = getLevel(newPoints);
-      if (newLevel > prevLevel) setLevelUpLevel(newLevel);
-
-      // 로컬 state 대신 DB 직접 조회 — submissions/[id] 페이지와 동일한 기준으로 중복 방지
-      const weekStart = getWeekStart().toISOString();
-      const { data: weekComments } = await supabase
-        .from("comments")
-        .select("submission_id")
-        .eq("user_id", profile.id)
-        .gte("created_at", weekStart)
-        .is("parent_comment_id", null);
-      const myOwnSubIdSet = new Set(
-        submissions.filter(s => s.user_id === profile.id).map(s => s.id)
-      );
-      const uniqueWeekCount = new Set(
-        (weekComments ?? [])
-          .filter(c => !myOwnSubIdSet.has(c.submission_id))
-          .map(c => c.submission_id)
-      ).size;
-      setFeedbackCount(uniqueWeekCount);
-
-      const awardCredit = uniqueWeekCount > 0 && uniqueWeekCount % 5 === 0;
-      if (awardCredit) {
-        const newCredits = await addCreditsSafely(supabase, profile.id, 1);
-        try {
-          await supabase.from("credit_logs").insert({ user_id: profile.id, delta: 1, reason: "feedback_reward", meta: { feedback_count: uniqueWeekCount } });
-        } catch { /* ignore */ }
-        setProfile(p => p ? { ...p, credit_count: newCredits } : p);
-        showToast("피드백 완료! +30P 🎉 타미 피드백 티켓 +1 🎫");
-      } else {
-        showToast("피드백 완료! +30P 🎉");
+      const reward = await rewardFeedback(supabase, insertedComment.id);
+      if (reward.points_awarded > 0) {
+        setProfile(p => p ? { ...p, total_points: reward.total_points, credit_count: reward.credit_count } : p);
+        const newLevel = getLevel(reward.total_points);
+        if (newLevel > prevLevel) setLevelUpLevel(newLevel);
+        if (reward.week_count !== null) setFeedbackCount(reward.week_count);
+        showToast(reward.credit_awarded ? "피드백 완료! +30P 🎉 타미 피드백 티켓 +1 🎫" : "피드백 완료! +30P 🎉");
       }
-    }
+    } catch { /* 피드백 자체는 저장됨 — 보상 실패는 조용히 넘어간다 */ }
 
     fireConfetti();
 

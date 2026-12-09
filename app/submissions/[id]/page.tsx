@@ -8,8 +8,8 @@ import CreditModal, { type MySub } from "@/components/CreditModal";
 import { supabase } from "@/utils/supabase/client";
 import EmojiAvatar from "@/components/EmojiAvatar";
 import { getDefaultEmoji } from "@/lib/emoji";
-import { timeAgo, getLevel, getWeekStart, parseDbDate } from "@/lib/utils";
-import { addPoints as addPointsSafely, addCredits as addCreditsSafely } from "@/lib/points";
+import { timeAgo, getLevel, parseDbDate } from "@/lib/utils";
+import { rewardFeedback, toggleBestFeedback } from "@/lib/points";
 import LevelUpModal from "@/components/LevelUpModal";
 import confetti from "canvas-confetti";
 
@@ -250,41 +250,28 @@ export default function SubmissionDetailPage() {
     router.push("/feed");
   };
 
-  const addPoints = (userId: string, delta: number) => addPointsSafely(supabase, userId, delta);
-
   const handleSetBest = async (commentId: string) => {
     if (!submission || !myUserId || myUserId !== submission.user_id) return;
 
     const prevBest = comments.find(c => c.is_best);
-    const isUnsetting = prevBest?.id === commentId;
 
-    if (isUnsetting) {
-      const { error } = await supabase.from("comments").update({ is_best: false }).eq("id", commentId);
-      if (error) { showToast("저장에 실패했습니다", "err"); return; }
-      // 포인트 롤백
-      if (prevBest.user_id !== myUserId) await addPoints(prevBest.user_id, -30);
-      await addPoints(myUserId, -20);
+    // 선정/변경/취소와 포인트(작성자 ±30P, 제출자 ±20P)는 서버에서 한 트랜잭션으로 처리
+    let outcome: Awaited<ReturnType<typeof toggleBestFeedback>>;
+    try {
+      outcome = await toggleBestFeedback(supabase, commentId);
+    } catch {
+      showToast("저장에 실패했습니다", "err");
+      return;
+    }
+
+    if (outcome.result === "unset") {
       setComments(prev => prev.map(c => ({ ...c, is_best: false })));
       showToast("베스트 피드백이 취소되었습니다");
       return;
     }
 
-    // 기존 베스트가 있으면 해제 + 댓글 작성자 포인트 차감
-    if (prevBest) {
-      const { error } = await supabase.from("comments").update({ is_best: false }).eq("id", prevBest.id);
-      if (error) { showToast("저장에 실패했습니다", "err"); return; }
-      if (prevBest.user_id !== myUserId) await addPoints(prevBest.user_id, -30);
-    }
-
-    const { error } = await supabase.from("comments").update({ is_best: true }).eq("id", commentId);
-    if (error) { showToast("저장에 실패했습니다", "err"); return; }
-
     const bestComment = comments.find(c => c.id === commentId);
     if (bestComment) {
-      // 댓글 작성자 +30P
-      if (bestComment.user_id !== myUserId) await addPoints(bestComment.user_id, 30);
-      // 선정자(제출자)는 첫 선정 시에만 +20P
-      if (!prevBest) await addPoints(myUserId, 20);
       // 알림
       if (bestComment.user_id !== myUserId) {
         supabase.from("notifications").insert({
@@ -312,26 +299,10 @@ export default function SubmissionDetailPage() {
   };
 
   const handleDeleteComment = async (commentId: string) => {
-    const deletingComment = comments.find(c => c.id === commentId);
+    // 베스트 피드백·첫 피드백 포인트 롤백은 comments 삭제 트리거가 처리한다
     await supabase.from("comments").delete().eq("id", commentId);
     setComments(prev => prev.filter(c => c.id !== commentId));
     setCommentMenuId(null);
-
-    // 베스트 피드백으로 선정됐던 댓글이면, 삭제 주체와 무관하게 지급된 포인트를 롤백
-    if (deletingComment?.is_best && submission) {
-      if (deletingComment.user_id !== submission.user_id) {
-        await addPoints(deletingComment.user_id, -30);
-      }
-      await addPoints(submission.user_id, -20);
-    }
-
-    // 내 댓글이고 해당 제출물에 내 댓글이 이게 유일했으면 포인트 롤백
-    if (deletingComment?.user_id === myUserId && myUserId !== submission?.user_id) {
-      const myCommentsOnSub = comments.filter(c => c.user_id === myUserId && c.id !== commentId);
-      if (myCommentsOnSub.length === 0) {
-        await addPoints(myUserId, -30);
-      }
-    }
   };
 
   const handleReply = async (parentAuthorName: string | null) => {
@@ -433,35 +404,20 @@ export default function SubmissionDetailPage() {
       }).select("id, content, created_at, user_id, author_name, author_emoji, author_role, template_type").single();
       if (error) throw error;
 
-      if (!isOwnSubmission && myRole !== "admin") {
-        const weekStart = getWeekStart().toISOString();
-        const [{ count: existingCount }, { data: weekCommentData }, { data: profData }] = await Promise.all([
-          supabase.from("comments").select("id", { count: "exact", head: true }).eq("submission_id", submission.id).eq("user_id", myUserId).is("parent_comment_id", null),
-          supabase.from("comments").select("submission_id").eq("user_id", myUserId).gte("created_at", weekStart).is("parent_comment_id", null),
-          supabase.from("profiles").select("total_points").eq("id", myUserId).single(),
-        ]);
-        const currentPoints = ((profData as any)?.total_points ?? 0);
-        const isFirstFeedback = (existingCount ?? 1) <= 1;
-        const uniqueWeekCount = new Set(((weekCommentData as { submission_id: string }[]) ?? []).map(c => c.submission_id)).size;
-        const awardCredit = isFirstFeedback && uniqueWeekCount > 0 && uniqueWeekCount % 5 === 0;
-
-        if (isFirstFeedback) {
-          const prevLevel = getLevel(currentPoints);
-          const newPoints = await addPointsSafely(supabase, myUserId, 30);
-          const newLevel = getLevel(newPoints);
-          if (newLevel > prevLevel) setLevelUpLevel(newLevel);
-        }
-        if (awardCredit) await addCreditsSafely(supabase, myUserId, 1);
-        if (awardCredit) {
-          try {
-            await supabase.from("credit_logs").insert({ user_id: myUserId, delta: 1, reason: "feedback_reward", meta: { feedback_count: uniqueWeekCount, submission_id: submission.id } });
-          } catch { /* ignore */ }
-        }
-
-        fireConfetti();
-        if (isFirstFeedback && awardCredit) showToast("피드백 완료! +30P 🎉 타미 피드백 티켓 +1 🎫");
-        else if (awardCredit) showToast("타미 피드백 티켓 획득! 🎫");
-        else if (isFirstFeedback) showToast("피드백 완료! +30P 🎉");
+      if (!isOwnSubmission && myRole !== "admin" && inserted) {
+        // 보상 여부·금액·피드백권 지급은 서버(reward_feedback)가 판단한다
+        const { data: profData } = await supabase.from("profiles").select("total_points").eq("id", myUserId).single();
+        const prevLevel = getLevel((profData as { total_points?: number } | null)?.total_points ?? 0);
+        try {
+          const reward = await rewardFeedback(supabase, inserted.id);
+          if (reward.points_awarded > 0) {
+            const newLevel = getLevel(reward.total_points);
+            if (newLevel > prevLevel) setLevelUpLevel(newLevel);
+          }
+          fireConfetti();
+          if (reward.points_awarded > 0 && reward.credit_awarded) showToast("피드백 완료! +30P 🎉 타미 피드백 티켓 +1 🎫");
+          else if (reward.points_awarded > 0) showToast("피드백 완료! +30P 🎉");
+        } catch { /* 피드백 자체는 저장됨 */ }
       }
 
       // 로컬 추가 없음 — realtime 구독이 처리 (중복 방지)

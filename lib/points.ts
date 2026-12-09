@@ -1,40 +1,39 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-// profiles.total_points / credit_count는 여러 화면에서 동시에 "읽고 더해서 쓰는"
-// 방식으로 갱신되어 왔음 — 두 사용자가 거의 동시에 포인트를 얻으면 한쪽 갱신이
-// 유실될 수 있음. 아래는 매 시도마다 "읽었던 값이 그대로일 때만" 갱신에 성공하는
-// 낙관적 동시성 제어(compare-and-swap)로, 값이 그 사이 바뀌었으면 최신값으로 재시도한다.
-async function casUpdate(
+// 포인트·피드백권 증감은 전부 DB 함수(SECURITY DEFINER)에서 한 트랜잭션으로 처리한다.
+// 클라이언트는 "무슨 일이 일어났는지"만 알리고, 지급 여부·금액·이력 기록은 서버가 판단한다.
+// - 제출물 승인/반려/삭제에 따른 포인트: submissions 트리거
+// - 베스트 피드백 작성자 ±30P: comments.is_best 트리거
+// - 피드백 삭제 시 롤백: comments 삭제 트리거
+// - profiles의 포인트·크레딧 컬럼은 관리자 외 클라이언트가 직접 바꿀 수 없다(트리거로 차단)
+
+export type FeedbackReward = {
+  points_awarded: number;
+  credit_awarded: boolean;
+  total_points: number;
+  credit_count: number;
+  week_count: number | null;
+};
+
+/** 방금 작성한 피드백(댓글)에 대한 보상을 요청한다. 제출물당 첫 피드백만 +30P, 주간 5개마다 피드백권 +1 */
+export async function rewardFeedback(supabase: SupabaseClient, commentId: string): Promise<FeedbackReward> {
+  const { data, error } = await supabase.rpc("reward_feedback", { p_comment_id: commentId });
+  if (error) throw error;
+  return data as FeedbackReward;
+}
+
+/** 베스트 피드백 선정/변경/취소. 호출자가 제출물 주인이어야 한다 */
+export async function toggleBestFeedback(
   supabase: SupabaseClient,
-  userId: string,
-  column: "total_points" | "credit_count",
-  delta: number,
-  maxRetries = 5
-): Promise<number> {
-  for (let attempt = 0; attempt < maxRetries; attempt++) {
-    const { data: prof } = await supabase.from("profiles").select(column).eq("id", userId).single();
-    const current = (prof as Record<string, number> | null)?.[column] ?? 0;
-    const next = Math.max(0, current + delta);
-    const { data: updated } = await supabase
-      .from("profiles")
-      .update({ [column]: next })
-      .eq("id", userId)
-      .eq(column, current)
-      .select("id");
-    if (updated && updated.length > 0) return next;
-  }
-  // 재시도를 모두 소진한 극히 드문 경우: 마지막으로 읽은 값 기준으로 강제 반영
-  const { data: prof } = await supabase.from("profiles").select(column).eq("id", userId).single();
-  const current = (prof as Record<string, number> | null)?.[column] ?? 0;
-  const next = Math.max(0, current + delta);
-  await supabase.from("profiles").update({ [column]: next }).eq("id", userId);
-  return next;
+  commentId: string
+): Promise<{ result: "set" | "changed" | "unset"; owner_points: number | null }> {
+  const { data, error } = await supabase.rpc("toggle_best_feedback", { p_comment_id: commentId });
+  if (error) throw error;
+  return data as { result: "set" | "changed" | "unset"; owner_points: number | null };
 }
 
-export async function addPoints(supabase: SupabaseClient, userId: string, delta: number): Promise<number> {
-  return casUpdate(supabase, userId, "total_points", delta);
-}
-
-export async function addCredits(supabase: SupabaseClient, userId: string, delta: number): Promise<number> {
-  return casUpdate(supabase, userId, "credit_count", delta);
+/** 관리자: 운영자 피드백 신청 반려 + 피드백권 환불 + 이력 기록 */
+export async function adminRejectFeedbackRequest(supabase: SupabaseClient, requestId: string): Promise<void> {
+  const { error } = await supabase.rpc("admin_reject_feedback_request", { p_request_id: requestId });
+  if (error) throw error;
 }

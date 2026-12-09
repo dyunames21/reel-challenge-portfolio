@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/utils/supabase/client";
 import { getErrorMessage } from "@/lib/errorMessage";
 import { parseDbDate } from "@/lib/utils";
-import { addPoints, addCredits } from "@/lib/points";
+import { adminRejectFeedbackRequest } from "@/lib/points";
 import EmojiAvatar from "@/components/EmojiAvatar";
 
 type Challenge = {
@@ -429,14 +429,15 @@ export default function AdminPage() {
 
   const handleFullReset = async (applicant: Applicant) => {
     try {
+      // 삭제 트리거가 포인트를 롤백하므로, 삭제를 먼저 끝낸 뒤 마지막에 0으로 맞춘다
       await Promise.all([
-        supabase.from("profiles").update({ total_points: 0, current_streak: 0, credit_count: 0 }).eq("id", applicant.id),
         supabase.from("submissions").delete().eq("user_id", applicant.id),
         supabase.from("comments").delete().eq("user_id", applicant.id),
         supabase.from("notifications").delete().eq("user_id", applicant.id),
         supabase.from("boosts").update({ is_active: false }).eq("user_id", applicant.id),
-        supabase.from("credit_logs").insert({ user_id: applicant.id, delta: 0, reason: "admin_reset", meta: null }),
       ]);
+      await supabase.from("profiles").update({ total_points: 0, current_streak: 0, credit_count: 0 }).eq("id", applicant.id);
+      await supabase.from("credit_logs").insert({ user_id: applicant.id, delta: 0, reason: "admin_reset", meta: null });
       setResetConfirmApp(p => ({ ...p, [applicant.id]: false }));
       setMessage(`@${applicant.instagram_handle} 완전 초기화 완료`);
     } catch (e) { setError(getErrorMessage(e)); }
@@ -546,7 +547,7 @@ export default function AdminPage() {
       const { error: e1 } = await supabase.from("submissions")
         .update({ status: "approved", points_earned: pts, rejected_reason: null }).eq("id", sub.id);
       if (e1) throw e1;
-      await addPoints(supabase, sub.user_id, pts);
+      // 포인트는 submissions 트리거(on_submission_approved)가 지급한다 — 여기서 또 더하면 이중 지급
       setSubmissions(prev => prev.map(s => s.id === sub.id ? { ...s, status: "approved", points_earned: pts } : s));
       setMessage(`승인 완료 (+${pts}P)`);
 
@@ -587,10 +588,7 @@ export default function AdminPage() {
       setRejectOpen(p => ({ ...p, [id]: false }));
       setRejectReason(p => ({ ...p, [id]: "" }));
 
-      // 메인 릴스는 제출 즉시 자동 승인되어 포인트가 지급되므로, 반려 시 지급됐던 포인트를 회수한다
-      if (target && target.status === "approved" && (target.points_earned ?? 0) > 0) {
-        await addPoints(supabase, target.user_id, -target.points_earned);
-      }
+      // 승인 → 반려 시 포인트 회수는 submissions 트리거(on_submission_approved)가 처리한다
       setMessage("반려 처리 완료");
 
       if (target) {
@@ -713,11 +711,8 @@ export default function AdminPage() {
 
   const handleFbReqReject = async (req: FeedbackRequest) => {
     try {
-      const { error: e } = await supabase
-        .from("feedback_requests").update({ status: "rejected" }).eq("id", req.id);
-      if (e) throw e;
-      await addCredits(supabase, req.user_id, 1);
-      await supabase.from("credit_logs").insert({ user_id: req.user_id, delta: 1, reason: "tami_rejected_refund", meta: { submission_id: req.submission_id } });
+      // 반려 + 피드백권 환불 + 이력 기록을 서버에서 한 트랜잭션으로
+      await adminRejectFeedbackRequest(supabase, req.id);
       await supabase.from("notifications").insert({
         user_id: req.user_id,
         type: "feedback_request_rejected",

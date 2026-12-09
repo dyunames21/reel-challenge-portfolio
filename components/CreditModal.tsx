@@ -57,10 +57,7 @@ export default function CreditModal({ isOpen, onClose, creditCount, userId, mySu
         p_user_id: userId,
         p_submission_id: selectedSubId,
       });
-      if (error) throw error;
-      try {
-        await supabase.from("credit_logs").insert({ user_id: userId, delta: -1, reason: "tami", meta: { submission_id: selectedSubId } });
-      } catch { /* ignore */ }
+      if (error) throw error; // 피드백권 차감 이력은 use_credit_for_tami 안에서 기록된다
       try {
         const adminId = process.env.NEXT_PUBLIC_ADMIN_USER_ID;
         if (adminId) {
