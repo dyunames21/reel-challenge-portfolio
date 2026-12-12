@@ -6,6 +6,17 @@
 
 Next.js 16 · React 19 · Tailwind 4 · Supabase(Auth, Postgres, Storage, RLS) · Vercel · Web Push
 
+## 왜 만들었나
+이 클럽의 핵심 목표는 꾸준한 업로드였습니다. 혼자서는 자꾸 미뤄지는 업로드를 끝까지 가게 하려면, 인증이 단순한 기록이 아니라 동기부여로 이어져야 한다고 봤습니다. 그래서 카톡방에 링크를 올리는 방식 대신 웹페이지에서 인증하고, 포인트와 랭킹으로 서로의 진행이 보이게 만들었습니다. 인증 외에 멤버끼리 서로의 콘텐츠를 보고 피드백하는 미션도 같은 시스템 안에 넣었습니다.
+
+## 이 앱이 하는 일
+
+- 릴스 링크를 제출하면 운영자가 승인·반려하고, 승인된 릴스는 피드에 올라갑니다.
+- 다른 참가자 릴스에 피드백을 달면 주간 미션이 오르고, 정해진 횟수마다 운영자 피드백권이 지급됩니다.
+- 업로드, 피드백, 베스트 피드백에 포인트가 쌓이고, 리더보드와 시즌 최종 결과로 완주를 판정합니다.
+- 기수별로 데이터가 분리되고, 계정 상담소(정원, 1인 1회)와 강의 자료실(기수별 접근 제어)이 함께 돌아갑니다.
+- 인앱 알림과 웹 푸시, 운영자용 어드민(제출 승인, 유저 관리, 피드백권 지급)을 갖췄습니다.
+
 ## 화면
 
 참가자 닉네임, 인스타그램 계정, 이메일, 운영자 계정, 릴스·과제 썸네일은 블러 처리했습니다. 시즌 종료 후 관리자 계정으로 캡처했습니다.
@@ -70,17 +81,21 @@ flowchart LR
   P --> U
 ```
 
-로그인·승인 상태에 따른 접근 제어는 `middleware.ts`, 푸시 리마인더는 `app/api/cron/notify/route.ts`에 있습니다.
+```text
+app/             페이지(dashboard, feed, leaderboard, mission, result, admin 등)와 API 라우트
+  api/           cron/notify(푸시 리마인더), push, instagram-thumbnail, submissions, admin 등
+components/      Sidebar, MobileTabBar, PushSetup 같은 공용 컴포넌트
+lib/             points.ts(포인트 DB 함수 호출), comments.ts(피드백 조회), push.ts, supabase 클라이언트
+utils/supabase/  서버·클라이언트·미들웨어용 Supabase 클라이언트 생성
+public/          PWA 아이콘, 프로필 이미지, sw.js(서비스 워커)
+middleware.ts    로그인·승인 상태에 따른 접근 제어
+```
 
 ## 실행
 
-```bash
-cp .env.example .env.local   # 값 채우기
-npm install
-npm run dev
-```
+이 저장소만으로는 실행되지 않습니다. Supabase 스키마와 RLS 정책, 실제 환경변수 값을 공개하지 않았기 때문에 코드와 권한 설계를 읽는 용도의 공개본입니다. 운영 서비스의 배포 주소는 공개하지 않았고, 화면은 위 스크린샷으로 대신합니다.
 
-Supabase 스키마와 RLS 정책은 이 저장소에 포함되어 있지 않습니다.
+환경변수 이름은 .env.example에 있습니다.
 
 ## 이 저장소에 대하여
 
