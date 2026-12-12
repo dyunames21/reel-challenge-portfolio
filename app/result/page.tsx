@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
 import { supabase } from "@/utils/supabase/client";
-import { getLevel } from "@/lib/utils";
+import { getLevel, parseDbDate } from "@/lib/utils";
+import { fetchTopLevelComments } from "@/lib/comments";
 import { getDefaultEmoji } from "@/lib/emoji";
 import EmojiAvatar from "@/components/EmojiAvatar";
 import CreditModal, { type MySub } from "@/components/CreditModal";
@@ -108,7 +109,7 @@ export default function ResultPage() {
         supabase.from("submissions")
           .select("id, user_id, status, mission_id, week_number, created_at, missions(mission_type, week_number)")
           .eq("challenge_id", chalId)
-          .limit(500),
+          .limit(2000),
         supabase.from("mvp_awards")
           .select("user_id")
           .limit(100),
@@ -139,13 +140,13 @@ export default function ResultPage() {
       const subWeekMap: Record<string, number> = {};
       mainSubs.forEach(s => { if (s.week_number !== null) subWeekMap[s.id] = s.week_number; });
 
-      // 리더보드와 동일 기준: 이번 달 1일 이후 approved 제출물 + 댓글
-      const monthStart = new Date();
-      monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
-      const monthStartIso = monthStart.toISOString();
+      // 리더보드와 동일 기준: 이 기수의 승인된 제출물에, 기수 기간(start_date~end_date) 안에 달린 피드백
+      // (예전엔 "이번 달 1일 이후 + 댓글 limit 500"이라 기수가 끝난 뒤엔 0, 댓글이 많으면 잘렸다)
+      const periodFrom = parseDbDate((chal as Challenge).start_date).toISOString();
+      const periodTo = parseDbDate((chal as Challenge).end_date).toISOString();
 
       const approvedSubIds = subsData
-        .filter(s => s.status === "approved" && s.created_at >= monthStartIso)
+        .filter(s => s.status === "approved")
         .map(s => s.id);
       const approvedSubIdSet = new Set(approvedSubIds);
       const subOwnerMap: Record<string, string> = {};
@@ -153,16 +154,10 @@ export default function ResultPage() {
       const profMap = Object.fromEntries(((profs as Profile[]) ?? []).map(p => [p.id, p]));
 
       {
-        // 리더보드와 완전히 동일: submission_id 필터 없이 전체 댓글 limit 500 가져온 뒤 JS 필터
-        const { data: comms } = await supabase
-          .from("comments")
-          .select("user_id, submission_id, created_at")
-          .gte("created_at", monthStartIso)
-          .is("parent_comment_id", null)
-          .limit(500);
+        const comms = await fetchTopLevelComments(supabase, approvedSubIds, { from: periodFrom, to: periodTo });
         const counts: Record<string, number> = {};
         const byWeek: Record<string, Record<number, number>> = {};
-        ((comms ?? []) as { user_id: string; submission_id: string; created_at: string }[]).forEach(c => {
+        comms.forEach(c => {
           if (!approvedSubIdSet.has(c.submission_id)) return;
           if (subOwnerMap[c.submission_id] === c.user_id) return; // 자기 글에 자기 댓글 제외
           const prof = profMap[c.user_id] as Profile | undefined;

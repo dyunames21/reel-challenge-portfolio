@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import { supabase } from "@/utils/supabase/client";
-import { getLevel } from "@/lib/utils";
+import { getLevel, parseDbDate } from "@/lib/utils";
+import { fetchTopLevelComments } from "@/lib/comments";
 import MobileTabBar from "@/components/MobileTabBar";
 import CreditModal, { type MySub } from "@/components/CreditModal";
 import EmojiAvatar from "@/components/EmojiAvatar";
@@ -54,15 +55,16 @@ export default function LeaderboardPage() {
           .eq("id", user.id).single(),
       ]);
       const appliedId = (myProfile as any)?.applied_challenge_id ?? null;
-      let chal: { id: string; title: string } | null = null;
+      type ChalRow = { id: string; title: string; start_date: string; end_date: string };
+      let chal: ChalRow | null = null;
       if (appliedId) {
-        const { data: chalData } = await supabase.from("challenges").select("id, title").eq("id", appliedId).single();
-        chal = chalData as { id: string; title: string } | null;
+        const { data: chalData } = await supabase.from("challenges").select("id, title, start_date, end_date").eq("id", appliedId).single();
+        chal = chalData as ChalRow | null;
       }
 
-      const chalData = chal as { id: string; title: string } | null;
+      const chalData = chal;
 
-      const [{ data: memberRows }, { data: profileRows }, { data: subs }, { data: monthSubsRaw }, { data: fbComments }] = await Promise.all([
+      const [{ data: memberRows }, { data: profileRows }, { data: subs }, { data: fbSubsRaw }] = await Promise.all([
         chalData
           ? supabase.from("challenge_members").select("user_id").eq("challenge_id", chalData.id).limit(200)
           : Promise.resolve({ data: [] }),
@@ -70,17 +72,24 @@ export default function LeaderboardPage() {
           .select("id, username, instagram_handle, login_id, total_points, character_emoji, approved_at")
           .eq("role", "member").eq("approval_status", "approved")
           .order("total_points", { ascending: false }).limit(100),
-        supabase.from("submissions")
-          .select("user_id, created_at, challenge_id")
-          .eq("status", "approved")
-          .limit(500),
+        // 전 기수 승인 제출물을 500개만 가져오면 잘리므로, 기수가 있으면 그 기수로 좁힌다
         chalData
-          ? supabase.from("submissions").select("id").eq("status", "approved").eq("challenge_id", chalData.id).gte("created_at", monthStart.toISOString()).limit(500)
-          : supabase.from("submissions").select("id").eq("status", "approved").is("mission_id", null).gte("created_at", monthStart.toISOString()).limit(500),
-        supabase.from("comments")
-          .select("id, user_id, submission_id, created_at")
-          .gte("created_at", monthStart.toISOString()).is("parent_comment_id", null).limit(500),
+          ? supabase.from("submissions").select("user_id, created_at, challenge_id").eq("status", "approved").eq("challenge_id", chalData.id).limit(2000)
+          : supabase.from("submissions").select("user_id, created_at, challenge_id").eq("status", "approved").limit(2000),
+        // 피드백 집계 대상 제출물: 기수가 있으면 그 기수 전체(예전엔 "이번 달"만 봐서 기수가 달을 넘기면 틀어졌다)
+        chalData
+          ? supabase.from("submissions").select("id").eq("status", "approved").eq("challenge_id", chalData.id).limit(2000)
+          : supabase.from("submissions").select("id").eq("status", "approved").is("mission_id", null).gte("created_at", monthStart.toISOString()).limit(2000),
       ]);
+
+      const fbSubIds = ((fbSubsRaw as { id: string }[]) ?? []).map(s => s.id);
+      const fbComments = await fetchTopLevelComments(
+        supabase,
+        fbSubIds,
+        chalData
+          ? { from: parseDbDate(chalData.start_date).toISOString(), to: parseDbDate(chalData.end_date).toISOString() }
+          : { from: monthStart.toISOString() }
+      );
 
       setMe((myProfile as Profile) ?? null);
 
@@ -99,8 +108,8 @@ export default function LeaderboardPage() {
       type RawFbComment = { id: string; user_id: string; submission_id: string; created_at: string };
       const countMap: Record<string, number> = {};
       const profMap = Object.fromEntries(approvedRows.map(p => [p.id, p]));
-      const validSubIds = new Set<string>(((monthSubsRaw as { id: string }[]) ?? []).map(s => s.id));
-      const rawFbList = Array.isArray(fbComments) ? fbComments as RawFbComment[] : [];
+      const validSubIds = new Set<string>(fbSubIds);
+      const rawFbList: RawFbComment[] = fbComments;
       rawFbList.forEach(c => {
         if (!validSubIds.has(c.submission_id)) return;
         const prof = profMap[c.user_id] as (typeof approvedRows[number] & { approved_at?: string | null }) | undefined;
