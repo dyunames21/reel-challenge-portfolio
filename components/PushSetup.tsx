@@ -244,7 +244,7 @@ export default function PushSetup() {
                 <div style={{ width: 30, height: 30, borderRadius: 7, background: "linear-gradient(160deg,#a893f4 0%,#7d6aea 100%)", flexShrink: 0 }} />
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 11.5, fontWeight: 700, color: "#1a1a2e" }}>꼬박꼬박 작업실</div>
-                  <div style={{ fontSize: 10, color: "#8E8E93", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>reel-challenge-ctmq.vercel.app</div>
+                  <div style={{ fontSize: 10, color: "#8E8E93", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>your-app.vercel.app</div>
                 </div>
               </div>
               <SheetItem icon="☆">즐겨찾기에 추가</SheetItem>
